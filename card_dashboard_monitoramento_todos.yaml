@@ -12,12 +12,18 @@
 #                     (HA ou internet do cliente fora do ar)
 #   🔴 caída agora   — alguma entidade está unavailable neste momento
 #   🟠 queda 24h     — houve queda nas últimas 24h (já recuperada)
-#   🟡 queda 7d      — houve queda nos últimos 7 dias (nada nas últimas 24h)
+#   🟡 queda 7d      — houve queda nos últimos 7 dias (nada nas últimas 24h),
+#                     ou só flickers no período
 #   ⚪ aguardando    — cliente ainda sem Entity Monitor 0.9.0
 #   🟢 OK
 #
-# 1 queda = 1 entidade unavailable por >= 30s. Flickers ficam no card de
-# detalhe (direita).
+# 1 queda = 1 entidade unavailable por >= 30s.
+#
+# Os números da linha são SEMPRE os do pior dispositivo (o que passou mais
+# tempo fora), nunca a soma das entidades. 17 entidades caindo juntas por 54s
+# é um hub caindo UMA vez; somar daria o falso "17 quedas / 14 min offline".
+# Formato: 🟠 Cliente · Integração · Bancada 54s em 24h (1 queda).
+# O detalhe por entidade e os flickers ficam no card da direita.
 #
 # Central em português → troque '_monitoring' por '_monitoramento'.
 # ============================================================================
