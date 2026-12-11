@@ -10,7 +10,10 @@
 #  - clientes com problema (caída agora / queda 24h / queda 7d / só flickers);
 #  - clientes SEM CONTATO (> SEM_CONTATO_H sem estado), com os últimos dados
 #    recebidos e a hora em que chegaram;
-#  - por integração: quedas 24h/7d, flickers à parte, caídas agora;
+#  - por integração: quantas entidades têm problema e quantas estão caídas
+#    agora. Os números de queda NUNCA são somados entre entidades: 17
+#    entidades caindo juntas por 54s é um hub caindo uma vez, não "17 quedas
+#    / 14 min offline". O que se mostra é sempre por dispositivo;
 #  - por entidade: só as 3 que ficaram MAIS TEMPO FORA nas últimas 24h
 #    (caída agora conta até o momento), com caída agora (há quanto tempo),
 #    quedas 24h/7d, última queda e flickers. As demais viram "(+N outras)";
@@ -53,14 +56,11 @@ content: >
   {% for it in its %}
   {% set o.v = o.v ~ '\n### ' ~ it.integracao ~ ' · ' ~ it.com_problema ~ '/' ~ it.monitoradas ~ ' entidades'
        ~ ((' · 🔴 ' ~ it.caidas_agora ~ ' caída(s) agora') if it.caidas_agora | int > 0 else '') %}
-  {% if it.semana.outages | int > 0 %}
-  {% set o.v = o.v ~ '\n- Quedas — 24h: ' ~ q(it.dia) ~ ' · 7d: ' ~ q(it.semana) %}
-  {% endif %}
-  {% if it.semana.flickers | int > 0 %}
-  {% set o.v = o.v ~ '\n- ⚡ Flickers — 24h: ' ~ it.dia.flickers ~ ' · 7d: ' ~ it.semana.flickers %}
-  {% endif %}
-  {% set top = it.entidades | selectattr('dia.outage_downtime', 'gt', 0) | sort(attribute='dia.outage_downtime', reverse=true) | list %}
+  {% set ents = it.entidades or [] %}
+  {% set top = ents | selectattr('dia.outage_downtime', 'gt', 0)
+       | sort(attribute='dia.outage_downtime', reverse=true) | list %}
   {% set top = top[:3] %}
+  {% set listados = top | map(attribute='nome') | list %}
   {% if not top %}
   {% set o.v = o.v ~ '\n- Nenhuma entidade fora nas últimas 24h.' %}
   {% endif %}
@@ -80,6 +80,17 @@ content: >
   {% endif %}
   {% set o.v = o.v ~ '\n- ' ~ ('🔴 ' if e.caida_agora else '') ~ '**' ~ e.nome ~ '** — ' ~ (partes.v | join(' · ')) %}
   {% endfor %}
+  {% set p7 = (ents | sort(attribute='semana.outage_downtime', reverse=true) | list)[0]
+       if ents and ((ents | sort(attribute='semana.outage_downtime', reverse=true) | list)[0].semana.outage_downtime | int) > 0 else none %}
+  {% if p7 and p7.nome not in listados %}
+  {% set o.v = o.v ~ '\n- Mais tempo fora em 7d: **' ~ p7.nome ~ '** ' ~ q(p7.semana) %}
+  {% endif %}
+  {% set fl = (ents | sort(attribute='semana.flickers', reverse=true) | list)[0]
+       if ents and ((ents | sort(attribute='semana.flickers', reverse=true) | list)[0].semana.flickers | int) > 0 else none %}
+  {% if fl and fl.nome not in listados %}
+  {% set o.v = o.v ~ '\n- ⚡ Mais flickers: **' ~ fl.nome ~ '** — 24h: '
+       ~ fl.dia.flickers ~ ' · 7d: ' ~ fl.semana.flickers %}
+  {% endif %}
   {% set resto = (it.com_problema | int) - (top | length) %}
   {% if resto > 0 %}
   {% set o.v = o.v ~ '\n- *(+' ~ resto ~ (' outras entidades' if resto > 1 else ' outra entidade') ~ ' com queda/flicker em 7d)*' %}

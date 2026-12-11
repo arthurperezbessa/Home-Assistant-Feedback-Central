@@ -47,6 +47,14 @@ content: >
   {% set its = est.integracoes or [] %}
   {% set pior = its[0] if its else none %}
   {% set nomeint = (' · ' ~ pior.integracao) if pior else '' %}
+  {% set todas = namespace(e=[]) %}
+  {% for it in its %}{% for e in (it.entidades or []) %}
+  {% set todas.e = todas.e + [{'nome': e.nome, 'integ': it.integracao, 'dia': e.dia, 'semana': e.semana}] %}
+  {% endfor %}{% endfor %}
+  {% set p24 = (todas.e | sort(attribute='dia.outage_downtime', reverse=true) | list)[0]
+       if todas.e and ((todas.e | sort(attribute='dia.outage_downtime', reverse=true) | list)[0].dia.outage_downtime | int) > 0 else none %}
+  {% set p7 = (todas.e | sort(attribute='semana.outage_downtime', reverse=true) | list)[0]
+       if todas.e and ((todas.e | sort(attribute='semana.outage_downtime', reverse=true) | list)[0].semana.outage_downtime | int) > 0 else none %}
   {% if est.caidas_agora | int > 0 %}
   {% set nivel = 1 %}
   {% set a = est.caidas_agora | int %}{% set b = est.dia.outages | int %}
@@ -57,16 +65,19 @@ content: >
   {% endfor %}{% endfor %}
   {% set linha = '🔴 ' ~ nome ~ ' · ' ~ a ~ (' caídas' if a > 1 else ' caída') ~ ' agora' ~ nomeint
        ~ ((' · ⏱️ ' ~ longa.nome ~ ' há ' ~ dur(now_ts - longa.ts)) if longa.nome else '') %}
-  {% elif est.dia.outages | int > 0 %}
+  {% elif p24 %}
   {% set nivel = 2 %}
-  {% set a = est.dia.outages | int %}{% set b = est.dia.outage_downtime | int %}
-  {% set top = (pior.entidades[0] if pior and pior.entidades else none) %}
-  {% set linha = '🟠 ' ~ nome ~ ' · ' ~ a ~ (' quedas' if a > 1 else ' queda') ~ ' 24h (' ~ est.dia.outage_downtime_fmt ~ ')' ~ nomeint
-       ~ ((' · ⏱️ ' ~ top.nome ~ ' (' ~ top.dia.outage_downtime_fmt ~ ')') if top and top.dia.outages | int > 0 else '') %}
-  {% elif est.semana.outages | int > 0 %}
+  {% set a = p24.dia.outages | int %}{% set b = p24.dia.outage_downtime | int %}
+  {% set linha = '🟠 ' ~ nome ~ ' · ' ~ p24.integ ~ ' · ' ~ p24.nome ~ ' ' ~ p24.dia.outage_downtime_fmt
+       ~ ' em 24h (' ~ a ~ (' quedas' if a > 1 else ' queda') ~ ')' %}
+  {% elif p7 %}
   {% set nivel = 3 %}
-  {% set a = est.semana.outages | int %}{% set b = est.semana.outage_downtime | int %}
-  {% set linha = '🟡 ' ~ nome ~ ' · ' ~ a ~ (' quedas' if a > 1 else ' queda') ~ ' 7d (' ~ est.semana.outage_downtime_fmt ~ ')' ~ nomeint %}
+  {% set a = p7.semana.outages | int %}{% set b = p7.semana.outage_downtime | int %}
+  {% set linha = '🟡 ' ~ nome ~ ' · ' ~ p7.integ ~ ' · ' ~ p7.nome ~ ' ' ~ p7.semana.outage_downtime_fmt
+       ~ ' em 7d (' ~ a ~ (' quedas' if a > 1 else ' queda') ~ ')' %}
+  {% elif est.semana.flickers | int > 0 %}
+  {% set nivel = 3 %}
+  {% set linha = '🟡 ' ~ nome ~ ' · só flickers em 7d' ~ nomeint %}
   {% else %}
   {% set nivel = 5 %}
   {% set linha = '🟢 ' ~ nome ~ ' · OK' %}
